@@ -137,7 +137,12 @@ switch ($addMode) {
             $add = Read-Host "Add '$file'? (y/n/a=all/q=quit)"
             if ($add -eq "y") {
                 git add $file
-                $filesToAdd += $file
+                if ($LASTEXITCODE -eq 0) {
+                    $filesToAdd += $file
+                    Write-Host "  Added: $file" -ForegroundColor Green
+                } else {
+                    Write-Host "  Failed to add: $file" -ForegroundColor Red
+                }
             } elseif ($add -eq "a") {
                 git add .
                 Write-Host "[OK] All remaining files added" -ForegroundColor Green
@@ -147,9 +152,19 @@ switch ($addMode) {
                 exit 0
             }
         }
-        if ($filesToAdd.Count -eq 0) {
-            Write-Host "[INFO] No files selected" -ForegroundColor Yellow
-            exit 0
+        # Check if any files were actually staged
+        $safeStagedCount = (git diff --cached --name-only 2>$null | Measure-Object).Count
+        if ($safeStagedCount -eq 0) {
+            Write-Host "[WARNING] No files were staged" -ForegroundColor Yellow
+            $retryAdd = Read-Host "Retry file selection? (y/n)"
+            if ($retryAdd -eq "y") {
+                # Recursively call the script again
+                & $PSCommandPath
+                exit 0
+            } else {
+                Write-Host "Cancelled" -ForegroundColor Yellow
+                exit 0
+            }
         }
     }
     "3" {
@@ -163,6 +178,24 @@ switch ($addMode) {
         exit 1
     }
 }
+
+# ============================================================
+# Step 5.5: Verify staging area (CRITICAL FIX)
+# ============================================================
+Write-Host "`nVerifying staging area..." -ForegroundColor Yellow
+$stagedCount = (git diff --cached --name-only 2>$null | Measure-Object).Count
+
+if ($stagedCount -eq 0) {
+    Write-Host "[ERROR] No files staged for commit!" -ForegroundColor Red
+    Write-Host "Possible reasons:" -ForegroundColor Yellow
+    Write-Host "  - File selection was cancelled" -ForegroundColor White
+    Write-Host "  - Files already committed" -ForegroundColor White
+    Write-Host "  - git add command failed" -ForegroundColor White
+    Write-Host "`nPlease check with: git status" -ForegroundColor Yellow
+    exit 1
+}
+
+Write-Host "[OK] $stagedCount file(s) staged for commit" -ForegroundColor Green
 
 # ============================================================
 # Step 6: Enter commit message
@@ -211,6 +244,15 @@ if ([string]::IsNullOrWhiteSpace($commitMsg)) {
 # Step 7: Final confirmation
 # ============================================================
 Write-Host "`n========== Final Confirmation ==========" -ForegroundColor Cyan
+
+# Double-check staging area before commit
+$stagedCountNow = (git diff --cached --name-only 2>$null | Measure-Object).Count
+if ($stagedCountNow -eq 0) {
+    Write-Host "[ERROR] Staging area is empty! Nothing to commit." -ForegroundColor Red
+    Write-Host "Please run the script again and select files to add." -ForegroundColor Yellow
+    exit 1
+}
+
 Write-Host "Will execute:" -ForegroundColor Yellow
 Write-Host "  git commit -m `"$commitMsg`"" -ForegroundColor White
 
