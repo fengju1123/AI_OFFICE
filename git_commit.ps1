@@ -1,13 +1,13 @@
 # ============================================================
-# Git 安全提交脚本 (个人开发者版)
-# 功能：问答式交互提交代码到 GitHub
-# 使用：在项目目录下运行 .\git_commit.ps1
+# Git Safe Commit Script (Personal Developer Version)
+# Function: Interactive commit to GitHub
+# Usage: Run .\git_commit.ps1 in project directory
 # ============================================================
 
 $ErrorActionPreference = "Stop"
 
 # ============================================================
-# 第一步：检查是否在 Git 仓库中
+# Step 1: Check if in Git repository
 # ============================================================
 Write-Host "`n========== Git 安全提交助手 ==========" -ForegroundColor Cyan
 Write-Host "正在检查 Git 仓库状态..." -ForegroundColor Yellow
@@ -26,7 +26,7 @@ try {
 }
 
 # ============================================================
-# 第二步：检查敏感文件（安全防护）
+# Step 2: Check for sensitive files (Security)
 # ============================================================
 Write-Host "`n正在检查敏感文件..." -ForegroundColor Yellow
 
@@ -65,72 +65,65 @@ if ($warningFiles.Count -gt 0) {
 }
 
 # ============================================================
-# 第三步：显示当前状态
+# Step 3: Show current status
 # ============================================================
 Write-Host "`n========== 当前仓库状态 ==========" -ForegroundColor Cyan
 git status --short
 
-# ============================================================
-# 新增：检查是否有未推送的 commit
-# ============================================================
-$hasRemote = git remote | Select-String "origin"
-
 if ($allFiles.Count -eq 0) {
-    # 没有待提交的修改，检查是否有未推送的 commit
     Write-Host "`n[提示] 工作区干净，没有待提交的修改" -ForegroundColor Yellow
     
+    # Check for unpushed commits
     if ($hasRemote) {
-        Write-Host "`n正在检查是否有未推送的提交..." -ForegroundColor Yellow
+        Write-Host "Checking for unpushed commits..." -ForegroundColor Yellow
         $branch = git branch --show-current
-        
-        # 获取未推送的 commit 数量
         try {
-            $unpushedCount = (git rev-list @{u}..HEAD --count 2>$null)
+            $unpushedCount = [int](git rev-list "@{u}..HEAD" --count 2>$null)
         } catch {
             $unpushedCount = 0
         }
         
         if ($unpushedCount -gt 0) {
-            Write-Host "[发现] 有 $unpushedCount 个提交未推送到远程" -ForegroundColor Yellow
-            Write-Host "`n未推送的提交：" -ForegroundColor Cyan
-            git log @{u}..HEAD --oneline
+            Write-Host "[INFO] Found $unpushedCount unpushed commit(s)" -ForegroundColor Yellow
+            Write-Host "`nUnpushed commits:" -ForegroundColor Cyan
+            git log "@{u}..HEAD" --oneline
             
-            $pushNow = Read-Host "`n是否立即推送到 GitHub？(y/n)"
+            $pushNow = Read-Host "`nPush to GitHub now? (y/n)"
             if ($pushNow -eq "y") {
-                Write-Host "`n正在推送到 origin/$branch ..." -ForegroundColor Yellow
+                Write-Host "`nPushing to origin/$branch ..." -ForegroundColor Yellow
                 git push origin $branch
                 if ($LASTEXITCODE -ne 0) {
-                    Write-Host "[警告] 推送失败，请检查网络连接" -ForegroundColor Red
-                    Write-Host "可稍后手动执行: git push origin $branch" -ForegroundColor Yellow
+                    Write-Host "[WARNING] Push failed, check network connection" -ForegroundColor Red
+                    Write-Host "Try later: git push origin $branch" -ForegroundColor Yellow
                     exit 1
                 }
-                Write-Host "[OK] 推送成功！" -ForegroundColor Green
+                Write-Host "[OK] Push successful!" -ForegroundColor Green
             } else {
-                Write-Host "[提示] 稍后可手动推送: git push origin $branch" -ForegroundColor Yellow
+                Write-Host "[INFO] Push later: git push origin $branch" -ForegroundColor Yellow
             }
         } else {
-            Write-Host "[OK] 所有提交已同步到远程仓库" -ForegroundColor Green
+            Write-Host "[OK] All commits are synced with remote" -ForegroundColor Green
         }
     } else {
-        Write-Host "[提示] 未配置远程仓库" -ForegroundColor Yellow
-        Write-Host "添加远程仓库: git remote add origin <仓库地址>" -ForegroundColor Yellow
+        Write-Host "[INFO] No remote configured" -ForegroundColor Yellow
+        Write-Host "Add remote: git remote add origin <url>" -ForegroundColor Yellow
     }
     
-    Write-Host "`n========== 完成 ==========" -ForegroundColor Cyan
+    Write-Host "`n========== Done ==========" -ForegroundColor Cyan
     exit 0
 }
 
-# 有修改需要处理
 Write-Host "`n待处理文件列表：" -ForegroundColor Yellow
 Write-Host "  修改的文件: $($modifiedFiles.Count)" -ForegroundColor White
 Write-Host "  已暂存文件: $($stagedFiles.Count)" -ForegroundColor White
 Write-Host "  新文件:     $($untrackedFiles.Count)" -ForegroundColor White
 
 # ============================================================
-# 第四步：询问是否拉取远程更新
+# Step 4: Ask to pull remote updates
 # ============================================================
 Write-Host "`n========== 远程同步 ==========" -ForegroundColor Cyan
 
+$hasRemote = git remote | Select-String "origin"
 if ($hasRemote) {
     Write-Host "远程仓库: $(git remote get-url origin)" -ForegroundColor Yellow
     $pullFirst = Read-Host "是否先拉取远程更新？（推荐）(y/n)"
@@ -140,7 +133,7 @@ if ($hasRemote) {
         $branch = git branch --show-current
         git pull origin $branch
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "[警告] 拉取失败或存在冲突，请手动解决后再提交" -ForegroundColor Red
+            Write-Host "[警告] 拉取失败或存在冲突，请手动解决" -ForegroundColor Red
             exit 1
         }
         Write-Host "[OK] 远程更新已同步" -ForegroundColor Green
@@ -150,7 +143,7 @@ if ($hasRemote) {
 }
 
 # ============================================================
-# 第五步：选择要提交的文件
+# Step 5: Select files to commit
 # ============================================================
 Write-Host "`n========== 选择提交文件 ==========" -ForegroundColor Cyan
 
@@ -197,12 +190,13 @@ switch ($addMode) {
                 exit 0
             }
         }
-        # 检查是否有文件被暂存
+        # Check if any files were actually staged
         $safeStagedCount = (git diff --cached --name-only 2>$null | Measure-Object).Count
         if ($safeStagedCount -eq 0) {
             Write-Host "[警告] 没有文件被暂存" -ForegroundColor Yellow
             $retryAdd = Read-Host "重新选择文件？(y/n)"
             if ($retryAdd -eq "y") {
+                # Recursively call the script again
                 & $PSCommandPath
                 exit 0
             } else {
@@ -224,7 +218,7 @@ switch ($addMode) {
 }
 
 # ============================================================
-# 新增：验证暂存区
+# Step 5.5: Verify staging area (CRITICAL FIX)
 # ============================================================
 Write-Host "`n正在验证暂存区..." -ForegroundColor Yellow
 $stagedCount = (git diff --cached --name-only 2>$null | Measure-Object).Count
@@ -242,7 +236,7 @@ if ($stagedCount -eq 0) {
 Write-Host "[OK] $stagedCount 个文件已暂存，准备提交" -ForegroundColor Green
 
 # ============================================================
-# 第六步：输入提交信息
+# Step 6: Enter commit message
 # ============================================================
 Write-Host "`n========== 提交信息 ==========" -ForegroundColor Cyan
 
@@ -285,11 +279,11 @@ if ([string]::IsNullOrWhiteSpace($commitMsg)) {
 }
 
 # ============================================================
-# 第七步：最终确认
+# Step 7: Final confirmation
 # ============================================================
 Write-Host "`n========== 最终确认 ==========" -ForegroundColor Cyan
 
-# 再次检查暂存区
+# Double-check staging area before commit
 $stagedCountNow = (git diff --cached --name-only 2>$null | Measure-Object).Count
 if ($stagedCountNow -eq 0) {
     Write-Host "[错误] 暂存区为空！没有内容可提交。" -ForegroundColor Red
@@ -310,7 +304,6 @@ if ($finalConfirm -ne "y") {
     exit 0
 }
 
-# 执行提交
 git commit -m "$commitMsg"
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[错误] 提交失败" -ForegroundColor Red
@@ -319,7 +312,7 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "[OK] 提交成功！" -ForegroundColor Green
 
 # ============================================================
-# 第八步：推送到 GitHub
+# Step 8: Ask to push
 # ============================================================
 Write-Host "`n========== 推送到 GitHub ==========" -ForegroundColor Cyan
 
